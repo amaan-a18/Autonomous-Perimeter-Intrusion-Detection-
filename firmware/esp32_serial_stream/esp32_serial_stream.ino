@@ -52,16 +52,22 @@ void i2sInit() {
 }
 
 void setup() {
-  Serial.begin(115200);
+  Serial.begin(921600);  // must match --baud in live_classifier.py
   i2sInit();
 }
+
+// Binary framing: [0xA5 0x5A] + BUFFER_LEN int16 samples (little-endian).
+// ~32 KB/s at 16 kHz, which fits easily in 921600 baud (~92 KB/s).
+int16_t outBuf[BUFFER_LEN];
 
 void loop() {
   size_t bytesRead;
   i2s_read(I2S_PORT, sBuffer, sizeof(sBuffer), &bytesRead, portMAX_DELAY);
   int samplesRead = bytesRead / sizeof(int32_t);
   for (int i = 0; i < samplesRead; i++) {
-    int16_t sample = sBuffer[i] >> 14;
-    Serial.println(sample);
+    outBuf[i] = (int16_t)(sBuffer[i] >> 14);
   }
+  const uint8_t header[2] = {0xA5, 0x5A};
+  Serial.write(header, 2);
+  Serial.write((const uint8_t*)outBuf, samplesRead * sizeof(int16_t));
 }
